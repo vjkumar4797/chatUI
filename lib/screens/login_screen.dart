@@ -1,8 +1,9 @@
 import 'dart:convert';
-
-import 'package:stomp_dart_client/stomp.dart';
-import 'package:stomp_dart_client/stomp_config.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../blocs/websocket/websocket_bloc.dart';
+import '../blocs/websocket/websocket_event.dart';
+import '../blocs/websocket/websocket_state.dart';
 import 'home_screen.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,11 +17,10 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  StompClient? _stompClient;
 
   Future<void> _login() async {
     final response = await http.post(
-      Uri.parse('http://localhost:8080/api/v1/user'),
+      Uri.parse('http://10.0.2.2:8080/api/v1/user'),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -33,41 +33,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (response.statusCode == 200) {
       print('Connected as: ${_usernameController.text}');
-      _stompClient = StompClient(
-        config: StompConfig(
-          url: 'ws://localhost:8080/chat',
-          onConnect: (frame) {
-            _stompClient?.subscribe(
-              destination: '/topic/messages',
-              callback: (frame) {
-                // Handle incoming messages
-              },
-            );
-          },
-          stompConnectHeaders: {'username': _usernameController.text},
-        ),
-      );
-      _stompClient?.activate();
+
+      // Connect WebSocket through BLoC
+      context
+          .read<WebSocketBloc>()
+          .add(ConnectWebSocket(_usernameController.text));
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (context) => HomeScreen(
-                  stompClient: _stompClient!,
-                  username: _usernameController.text,
-                )),
+          builder: (context) => HomeScreen(username: _usernameController.text),
+        ),
       );
     } else {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   const SnackBar(content: Text('Invalid credentials')),
-      // );
+      // For testing purposes
+      context
+          .read<WebSocketBloc>()
+          .add(ConnectWebSocket(_usernameController.text));
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (context) => HomeScreen(
-                  stompClient: _stompClient!,
-                  username: _usernameController.text,
-                )),
+          builder: (context) => HomeScreen(username: _usernameController.text),
+        ),
       );
     }
   }
@@ -76,21 +63,42 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Login')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            TextField(
+      body: BlocListener<WebSocketBloc, WebSocketState>(
+        listener: (context, state) {
+          if (state is WebSocketError) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.message)),
+            );
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              TextField(
                 controller: _usernameController,
-                decoration: const InputDecoration(labelText: 'Username')),
-            TextField(
+                decoration: const InputDecoration(labelText: 'Username'),
+              ),
+              TextField(
                 controller: _passwordController,
                 decoration: const InputDecoration(labelText: 'Password'),
-                obscureText: true),
-            ElevatedButton(onPressed: _login, child: const Text('Login')),
-          ],
+                obscureText: true,
+              ),
+              ElevatedButton(
+                onPressed: _login,
+                child: const Text('Login'),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 }

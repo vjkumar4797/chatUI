@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../providers/chat_provider.dart';
 
 class MessageInput extends StatefulWidget {
+  const MessageInput({super.key});
+
   @override
   _MessageInputState createState() => _MessageInputState();
 }

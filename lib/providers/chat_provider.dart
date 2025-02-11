@@ -16,7 +16,7 @@ class ChatProvider with ChangeNotifier {
     final message = Message(
       sender: sender,
       content: content,
-      timestamp: DateTime.now(),
+      // timestamp: DateTime.now(),
     );
 
     _channel.sink.add(jsonEncode(message.toJson()));

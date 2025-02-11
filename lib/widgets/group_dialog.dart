@@ -3,30 +3,32 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class CreateGroupDialog extends StatefulWidget {
+  const CreateGroupDialog({super.key});
+
   @override
   _CreateGroupDialogState createState() => _CreateGroupDialogState();
 }
 
 class _CreateGroupDialogState extends State<CreateGroupDialog> {
   final _groupNameController = TextEditingController();
-  List<String> _selectedUsers = [];
+  final List<String> _selectedUsers = [];
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Create New Group'),
+      title: const Text('Create New Group'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _groupNameController,
-            decoration: InputDecoration(labelText: 'Group Name'),
+            decoration: const InputDecoration(labelText: 'Group Name'),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _addUser,
-            icon: Icon(Icons.add),
-            label: Text('Add User'),
+            icon: const Icon(Icons.add),
+            label: const Text('Add User'),
           ),
           if (_selectedUsers.isNotEmpty)
             Wrap(
@@ -42,11 +44,11 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('Cancel'),
+          child: const Text('Cancel'),
         ),
         ElevatedButton(
           onPressed: _createGroup,
-          child: Text('Create'),
+          child: const Text('Create'),
         ),
       ],
     );

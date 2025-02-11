@@ -1,93 +1,104 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
-import 'package:stomp_dart_client/stomp.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../blocs/websocket/websocket_bloc.dart';
+import '../blocs/websocket/websocket_state.dart';
+import '../blocs/websocket/websocket_event.dart';
 import 'group_chat_screen.dart';
 import 'package:http/http.dart' as http;
 
 class HomeScreen extends StatefulWidget {
-  final StompClient stompClient;
   final String username;
-  const HomeScreen(
-      {super.key, required this.stompClient, required this.username});
+  const HomeScreen({super.key, required this.username});
 
   @override
   _HomeScreenState createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    _fetchGroups(); // Fetch groups when HomeScreen loads
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Home Screen'),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            ElevatedButton(
-              onPressed: _showCreateGroupDialog,
-              child: Text('Create Group'),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _groups.length,
-                itemBuilder: (ctx, index) => ListTile(
-                  title: Text(_groups[index]),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (ctx) => GroupChatScreen(
-                          groupName: _groups[index],
-                          username: widget.username,
-                          stompClient: widget.stompClient,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   final List<String> _groups = [];
   final _groupNameController = TextEditingController();
   final _userNameController = TextEditingController();
   final List<String> _selectedUsers = [];
 
+  @override
+  void initState() {
+    super.initState();
+    _fetchGroups();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<WebSocketBloc, WebSocketState>(
+      builder: (context, state) {
+        if (state is! WebSocketConnected) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Home Screen'),
+          ),
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                ElevatedButton(
+                  onPressed: _showCreateGroupDialog,
+                  child: const Text('Create Group'),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _groups.length,
+                    itemBuilder: (ctx, index) => ListTile(
+                      title: Text(_groups[index]),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (ctx) => GroupChatScreen(
+                              groupName: _groups[index],
+                              username: widget.username,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showCreateGroupDialog() {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Create New Group'),
+        title: const Text('Create New Group'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _groupNameController,
-              decoration: InputDecoration(labelText: 'Group Name'),
+              decoration: const InputDecoration(labelText: 'Group Name'),
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _userNameController,
-                    decoration: InputDecoration(labelText: 'Add User'),
+                    decoration: const InputDecoration(labelText: 'Add User'),
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.add),
+                  icon: const Icon(Icons.add),
                   onPressed: () {
                     if (_userNameController.text.isNotEmpty) {
                       setState(() {
@@ -100,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8.0,
               children: _selectedUsers
@@ -120,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _groupNameController.clear();
               _selectedUsers.clear();
             },
-            child: Text('Cancel'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () {
@@ -132,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _selectedUsers.clear();
               }
             },
-            child: Text('Create'),
+            child: const Text('Create'),
           ),
         ],
       ),
@@ -141,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _createGroup(String groupName, List<String> users) async {
     final response = await http.post(
-      Uri.parse('http://localhost:8080/api/v1/groups'),
+      Uri.parse('http://10.0.2.2:8080/api/v1/groups'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'groupName': groupName,
@@ -156,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _fetchGroups() async {
     final response = await http.get(
-      Uri.parse('http://localhost:8080/api/v1/groups/${widget.username}'),
+      Uri.parse('http://10.0.2.2:8080/api/v1/groups/${widget.username}'),
     );
 
     if (response.statusCode == 200) {
@@ -164,6 +175,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _groups.clear();
         final data = jsonDecode(response.body);
         _groups.addAll(List<String>.from(data['groups']));
+
+        // Subscribe to all groups when they are fetched
+        for (String groupName in _groups) {
+          context.read<WebSocketBloc>().add(SubscribeToGroup(groupName));
+        }
       });
     }
   }
